@@ -11,6 +11,14 @@ metadata:
   {{- end }}
 spec:
   replicas: {{ .Values.switchyard.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Surge-for-replacement: the new pod must be Ready before the old one
+      # is terminated, so rollouts (config, image, reloader-triggered) stay
+      # zero-downtime even at replicaCount 1.
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       {{- include "switchyard.selectorLabels" (dict "root" . "component" "server") | nindent 6 }}
