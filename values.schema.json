@@ -79,6 +79,15 @@
         "resources": { "type": "object" }
       }
     },
+    "canned": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "token": { "type": "string" },
+        "existingSecret": { "type": "string" },
+        "existingSecretKey": { "type": "string" }
+      }
+    },
     "serviceType": {
       "type": "string",
       "enum": ["ClusterIP", "NodePort", "LoadBalancer", "ExternalName"]

@@ -70,6 +70,8 @@ Key values are documented inline in [`values.yaml`](values.yaml) and validated a
 | `configurator.image` | `ghcr.io/macintoshme/nemo-switchyard-configurator:v0.2.8` | Configurator image; follows the chart `appVersion` by default. |
 | `configurator.tokenSecret.enabled` | `true` | UI-managed `<release>-tokens` Secret for provider tokens. |
 | `serviceType` | `ClusterIP` | Service type for both services. |
+| `canned.enabled` | `true` | Canned-response support: shared bearer token (`<release>-canned` Secret) and env wiring for the configurator's canned endpoint. |
+| `canned.token` / `canned.existingSecret` | `""` / `""` | Pin the canned-endpoint bearer token, or reference a Secret you manage. |
 | `serviceMonitor.enabled` | `false` | Prometheus Operator `ServiceMonitor` scraping `/metrics`. |
 | `grafanaDashboard.enabled` | `false` | Grafana dashboard ConfigMap with sidecar discovery labels. |
 | `reloader.enabled` | `true` | Stakater Reloader annotation on the switchyard `Deployment`. |
@@ -101,6 +103,41 @@ configurator:
 - **Stage router** – selects a tier based on tool/agent signals
 - **Advisor gate** – executor runs, advisor reviews, then gates further execution
 - **Composite** – a classifier determines the tier, then a stage router selects the concrete model
+
+## Canned responses
+
+With `canned.enabled=true` (default) the configurator serves a small
+OpenAI-compatible endpoint at `/canned/v1` that answers with static
+"decline" messages instead of calling a model. Configure the messages on
+the configurator UI's Providers tab ("Canned responses"); each one becomes
+a model (by default `switchyard/decline-<name>`) of the synthetic
+`switchyard_canned` provider. Point a classifier decision, stage tier, or
+any route target at one and the conversation ends politely with that
+message - useful for policy / PII / security refusals. Each canned model
+also gets an auto-passthrough route, so clients can call it directly
+through the switchyard proxy.
+
+Notes and caveats:
+
+- The declined request is never forwarded to any model and never logged by
+  the canned endpoint (the prompt may contain exactly the data that
+  triggered the decline); the message is static and never echoes input.
+- Requests reach the endpoint over the in-cluster configurator Service and
+  are guarded by a shared bearer token (`CANNED_API_TOKEN`, from the
+  `<release>-canned` Secret, generated once and kept across upgrades).
+  Anyone able to reach the Service *and* read the token can call it; the
+  endpoint's only content is the configured replies.
+- The endpoint shares the configurator pod: if the configurator is down,
+  requests routed to canned models fail (the proxy surfaces the error) -
+  like all config operations, canned serving is single-writer/single-replica
+  by design.
+- A canned decline only declines the *answer*: when a classifier's judge
+  model is a remote provider, the prompt still went to that judge to make
+  the policy decision.
+- Metrics: served declines count as `switchyard_canned_responses_total`
+  per model id on the configurator (`/canned/metrics`, scraped by a second
+  ServiceMonitor when scraping is enabled) and as regular
+  `switchyard_requests_total` on the server.
 
 ## Metrics
 

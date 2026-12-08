@@ -54,6 +54,14 @@ spec:
               value: /data
             - name: SWITCHYARD_URL
               value: "http://{{ include "switchyard.fullname" . }}:{{ .Values.switchyard.port }}"
+            {{- if include "switchyard.cannedEnabled" . }}
+            # Canned responses (static policy declines): the generated
+            # routes.toml points the synthetic switchyard_canned provider
+            # at this in-cluster URL, and this same pod serves it.
+            - name: CANNED_BASE_URL
+              value: {{ include "switchyard.cannedBaseUrl" . | quote }}
+            {{- include "switchyard.cannedTokenEnv" . | nindent 12 }}
+            {{- end }}
             {{- if include "switchyard.tokenSecretEnabled" . }}
             - name: TOKEN_SECRET_NAME
               value: {{ include "switchyard.tokenSecretName" . }}

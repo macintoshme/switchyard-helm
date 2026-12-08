@@ -24,6 +24,19 @@ Run the chart's connection tests:
 {{- if .Values.serviceMonitor.enabled }}
 
 Prometheus Operator scraping is enabled (ServiceMonitor {{ include "switchyard.fullname" . }}-monitor).
+{{- if include "switchyard.cannedEnabled" . }}
+Canned responses are scraped too (ServiceMonitor {{ include "configurator.fullname" . }}-monitor,
+path /canned/metrics: switchyard_canned_responses_total per canned model id).
+{{- end }}
+{{- end }}
+{{- if include "switchyard.cannedEnabled" . }}
+
+Canned responses are available: in the configurator UI (Providers tab) define
+static decline replies; route classifier decisions to their model ids (e.g.
+switchyard/decline-pii) to end conversations politely. Replies are served by
+the configurator itself - declined requests are never forwarded or logged.
+Direct calls (canned/v1 chat completions) require the shared bearer token
+from Secret {{ include "switchyard.cannedSecretName" . }}.
 {{- end }}
 {{- if .Values.grafanaDashboard.enabled }}
 

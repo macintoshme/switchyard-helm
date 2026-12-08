@@ -18,3 +18,28 @@ spec:
       interval: {{ .Values.serviceMonitor.interval }}
       path: /metrics
 {{- end }}
+{{- if and .Values.serviceMonitor.enabled (include "switchyard.cannedEnabled" .) }}
+---
+# Scrapes the configurator's canned endpoint: declines served per model id
+# (switchyard_canned_responses_total). The server-side ServiceMonitor above
+# already counts the routed calls (switchyard_requests_total per model);
+# this one is the data-plane view from the endpoint itself.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "configurator.fullname" . }}-monitor
+  namespace: {{ include "switchyard.namespace" . }}
+  labels:
+    {{- include "switchyard.labels" (dict "root" . "component" "configurator") | nindent 4 }}
+    {{- with .Values.serviceMonitor.additionalLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "switchyard.selectorLabels" (dict "root" . "component" "configurator") | nindent 6 }}
+  endpoints:
+    - port: http
+      interval: {{ .Values.serviceMonitor.interval }}
+      path: /canned/metrics
+{{- end }}

@@ -58,6 +58,12 @@ spec:
             - containerPort: {{ .Values.switchyard.port }}
           env:
             {{- include "switchyard.providerEnv" $ | nindent 12 }}
+            {{- if include "switchyard.cannedEnabled" . }}
+            # Bearer token the canned-response provider (see the chart's
+            # canned values) authenticates with when the proxy forwards a
+            # decline-routed request to the configurator.
+            {{- include "switchyard.cannedTokenEnv" . | nindent 12 }}
+            {{- end }}
           {{- if include "switchyard.tokenSecretEnabled" . }}
           # Provider tokens entered in the configurator web UI: the
           # configurator upserts them into this Secret on save; Stakater

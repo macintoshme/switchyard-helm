@@ -93,7 +93,7 @@ configurator:
     # the chart's configurator version.
     registry: ghcr.io
     repository: macintoshme/nemo-switchyard-configurator
-    tag: v0.2.23
+    tag: v0.2.24
   pullPolicy: IfNotPresent
   port: 8080
   uid: 1000
@@ -118,6 +118,25 @@ configurator:
   #     requests: {cpu: 50m, memory: 64Mi}
   #     limits: {cpu: 200m, memory: 128Mi}
   resources: {}
+
+# Canned responses: static "decline" replies served by the configurator
+# itself (path /canned on its existing port). Decision routes point a
+# policy/PII/security outcome at a canned model (synthetic provider
+# switchyard_canned, ids like switchyard/decline-pii) and the conversation
+# ends with the configured message instead of a model call - the declined
+# request is never forwarded anywhere and never logged. Configure the
+# messages in the configurator UI (Providers tab). Requires the
+# configurator; disable to stop injecting the shared token env vars (do
+# not create canned responses while disabled).
+canned:
+  enabled: true
+  # Shared bearer token between the switchyard server and the canned
+  # endpoint. Empty generates one at install and keeps it across upgrades;
+  # set token, or point existingSecret(+existingSecretKey) at a Secret you
+  # manage, to pin the value yourself.
+  token: ""
+  existingSecret: ""
+  existingSecretKey: "CANNED_API_TOKEN"
 
 # Service type – ClusterIP by default; override if external exposure needed.
 serviceType: ClusterIP

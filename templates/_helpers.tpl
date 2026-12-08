@@ -50,6 +50,66 @@ Name of the code-maintained seed ConfigMap the configurator follows.
 {{- end -}}
 
 {{/*
+Canned-response feature gate (static policy declines served by the
+configurator's /canned endpoint, reachable through the synthetic
+switchyard_canned provider). Enabled unless canned.enabled is explicitly
+false - hasKey-based because sprig merge fills zero values (a false
+would be lost), and absent keys (older releases rendered with
+--reuse-values) must keep the default-true behavior. The other canned
+helpers take string values only, where merge defaults are safe.
+*/}}
+{{- define "switchyard.cannedEnabled" -}}
+{{- $c := default (dict) .Values.canned -}}
+{{- if and (hasKey $c "enabled") (not $c.enabled) -}}{{- else -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+Name of the Secret holding the shared bearer token between the switchyard
+server and the configurator's canned endpoint (env CANNED_API_TOKEN).
+Defaults to a chart-managed Secret; canned.existingSecret points at a
+pre-created one instead.
+*/}}
+{{- define "switchyard.cannedSecretName" -}}
+{{- $c := merge (default (dict) .Values.canned) (dict "existingSecret" "") -}}
+{{- default (printf "%s-canned" (include "switchyard.fullname" .)) $c.existingSecret -}}
+{{- end -}}
+
+{{/* Token key inside the canned Secret. */}}
+{{- define "switchyard.cannedSecretKey" -}}
+{{- $c := merge (default (dict) .Values.canned) (dict "existingSecretKey" "CANNED_API_TOKEN") -}}
+{{- $c.existingSecretKey -}}
+{{- end -}}
+
+{{/* True when the chart itself must render the canned token Secret. */}}
+{{- define "switchyard.cannedChartSecret" -}}
+{{- $c := merge (default (dict) .Values.canned) (dict "existingSecret" "") -}}
+{{- if and (include "switchyard.cannedEnabled" .) (not $c.existingSecret) -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+CANNED_API_TOKEN env var for a deployment: the canned endpoint checks
+inbound requests against it and the switchyard server sends it to the
+canned provider (routes.toml only names the env var, never the value).
+*/}}
+{{- define "switchyard.cannedTokenEnv" -}}
+{{- if include "switchyard.cannedEnabled" . }}
+- name: CANNED_API_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "switchyard.cannedSecretName" . }}
+      key: {{ include "switchyard.cannedSecretKey" . }}
+{{- end }}
+{{- end -}}
+
+{{/*
+OpenAI-compatible base URL the generated routes.toml uses for the canned
+provider: the configurator Service, in-cluster.
+*/}}
+{{- define "switchyard.cannedBaseUrl" -}}
+{{- printf "http://%s.%s:%v/canned/v1" (include "configurator.fullname" .) (include "switchyard.namespace" .) .Values.configurator.port -}}
+{{- end -}}
+
+{{/*
 Token-secret feature gate. dig-based default keeps upgrades working when
 the deployed release predates the key (--reuse-values passes the old
 computed values, where configurator.tokenSecret does not exist yet).
