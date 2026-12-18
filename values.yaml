@@ -63,13 +63,16 @@ switchyard:
   replicaCount: 1
   image:
     # Published by the switchyard fork's image pipeline (ghcr, public).
-    # `main` rolls with every push to the fork; pin with `sha-<commit>` or
-    # an upstream release tag (`vX.Y.Z`).
+    # Pinned to a fork snapshot tag (`vX.Y.Z-mac.N`); the pipeline also
+    # publishes `main`/`sha-<commit>` — pin those instead only for testing.
+    # NOTE: upstream schema evolves on main (e.g. the v0.4 `reasoning`
+    # bool -> `reasoning_levels` rename broke old configs); never default
+    # to the rolling `main` tag.
     registry: ghcr.io
     repository: macintoshme/nemo-switchyard
-    tag: main
-  # Always re-resolve the rolling `main` tag on pod start.
-  pullPolicy: Always
+    tag: v0.4.0-mac.1
+  # Pinned tag: pull once, keep the cached layer.
+  pullPolicy: IfNotPresent
   port: 4000
   # Constrain switchyard pods to specific nodes (e.g. only nodes whose CPU
   # supports the instruction set the server image was built for).
@@ -93,7 +96,7 @@ configurator:
     # the chart's configurator version.
     registry: ghcr.io
     repository: macintoshme/nemo-switchyard-configurator
-    tag: v0.2.26
+    tag: v0.2.27
   pullPolicy: IfNotPresent
   port: 8080
   uid: 1000
